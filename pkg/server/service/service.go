@@ -96,8 +96,8 @@ func (m *Manager) RoutinePool() *safe.Pool {
 func (m *Manager) BuildHTTP(rootCtx context.Context, serviceName string) (http.Handler, error) {
 	serviceName = provider.GetQualifiedName(rootCtx, serviceName)
 
-	ctx := log.Ctx(rootCtx).With().Str(logs.ServiceName, serviceName).Logger().
-		WithContext(provider.AddInContext(rootCtx, serviceName))
+	logger := logs.BaseLogger(rootCtx, logs.ServiceName).With().Str(logs.ServiceName, serviceName).Logger()
+	ctx := logs.WithLogger(provider.AddInContext(rootCtx, serviceName), logs.ServiceName, &logger)
 
 	handler, ok := m.services[serviceName]
 	if ok {

@@ -1,14 +1,28 @@
 package observability
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
+	"github.com/traefik/traefik/v3/pkg/observability/logs"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 )
+
+func TestNewRouter_logFields(t *testing.T) {
+	var buf bytes.Buffer
+	ctx := zerolog.New(&buf).With().Str(logs.RouterName, "myRouter").Logger().WithContext(t.Context())
+
+	newRouter(ctx, "myRouter", "Host(`foo.com`)", "myService", http.NotFoundHandler())
+
+	assert.Equal(t, 1, strings.Count(buf.String(), `"`+logs.RouterName+`"`))
+	assert.Contains(t, buf.String(), `"`+logs.ServiceName+`":"myService"`)
+}
 
 func TestNewRouter(t *testing.T) {
 	type expected struct {

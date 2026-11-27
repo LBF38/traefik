@@ -60,8 +60,6 @@ func (p *Provider) Provide(configurationChan chan<- dynamic.Message, pool *safe.
 			ctx, cancel := context.WithCancel(ctxLog)
 			defer cancel()
 
-			ctx = log.Ctx(ctx).With().Str(logs.ProviderName, DockerName).Logger().WithContext(ctx)
-
 			dockerClient, err := p.createClient(ctxLog)
 			if err != nil {
 				logger.Error().Err(err).Msg("Failed to create Docker API client")

@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/traefik/traefik/v3/pkg/middlewares"
-	"github.com/traefik/traefik/v3/pkg/observability/logs"
 	"github.com/traefik/traefik/v3/pkg/observability/tracing"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -23,7 +22,7 @@ type serviceTracing struct {
 // NewService creates a new tracing middleware that traces the outgoing requests.
 func NewService(ctx context.Context, service string, next http.Handler) http.Handler {
 	middlewares.GetLogger(ctx, "tracing", serviceTypeName).
-		Debug().Str(logs.ServiceName, service).Msg("Added outgoing tracing middleware")
+		Debug().Msg("Added outgoing tracing middleware")
 
 	return &serviceTracing{
 		service: service,

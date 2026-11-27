@@ -1,6 +1,7 @@
 package router
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"io"
@@ -13,6 +14,8 @@ import (
 	"time"
 
 	"github.com/containous/alice"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	ptypes "github.com/traefik/paerser/types"
@@ -23,6 +26,7 @@ import (
 	"github.com/traefik/traefik/v3/pkg/middlewares/recovery"
 	"github.com/traefik/traefik/v3/pkg/middlewares/requestdecorator"
 	httpmuxer "github.com/traefik/traefik/v3/pkg/muxer/http"
+	"github.com/traefik/traefik/v3/pkg/observability/logs"
 	"github.com/traefik/traefik/v3/pkg/observability/tracing"
 	"github.com/traefik/traefik/v3/pkg/server/middleware"
 	"github.com/traefik/traefik/v3/pkg/server/service"
@@ -2046,6 +2050,42 @@ func TestManager_BuildHandlers_WithChildRouters(t *testing.T) {
 	}
 }
 
+func TestManager_BuildHandlers_childRouterLogs(t *testing.T) {
+	conf := &runtime.Configuration{
+		Routers: map[string]*runtime.RouterInfo{
+			"parent": {Router: &dynamic.Router{
+				EntryPoints: []string{"web"},
+				Rule:        "PathPrefix(`/api`)",
+			}},
+			"intermediate": {Router: &dynamic.Router{
+				Rule:       "PathPrefix(`/api/v1`)",
+				ParentRefs: []string{"parent"},
+			}},
+			"leaf": {Router: &dynamic.Router{
+				Rule:       "Path(`/api/v1/users`)",
+				Service:    "service",
+				ParentRefs: []string{"intermediate"},
+			}},
+		},
+	}
+
+	parser, err := httpmuxer.NewSyntaxParser()
+	require.NoError(t, err)
+
+	manager := NewManager(conf, &loggingServiceManager{}, &mockMiddlewareBuilder{}, nil, nil, parser, []string{})
+	manager.ParseRouterTree()
+
+	var buf bytes.Buffer
+	ctx := zerolog.New(&buf).WithContext(t.Context())
+
+	manager.BuildHandlers(ctx, []string{"web"}, false)
+
+	assert.Contains(t, buf.String(), `"`+logs.RouterName+`":"leaf"`)
+	for line := range strings.Lines(buf.String()) {
+		assert.LessOrEqual(t, strings.Count(line, `"`+logs.RouterName+`"`), 1)
+	}
+}
+
 func TestManager_BuildHandlers_Deny(t *testing.T) {
 	testCases := []struct {
 		desc               string
@@ -2231,6 +2271,16 @@ func (m *mockServiceManager) BuildHTTP(_ context.Context, _ string) (http.Handle
 }
 
 func (m *mockServiceManager) LaunchHealthCheck(_ context.Context) {}
+
+type loggingServiceManager struct {
+	mockServiceManager
+}
+
+func (m *loggingServiceManager) BuildHTTP(ctx context.Context, serviceName string) (http.Handler, error) {
+	log.Ctx(ctx).Info().Msg("Building service")
+
+	return m.mockServiceManager.BuildHTTP(ctx, serviceName)
+}
 
 type mockMiddlewareBuilder struct{}
 

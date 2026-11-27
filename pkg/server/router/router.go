@@ -246,8 +246,8 @@ func (m *Manager) buildEntryPointHandler(ctx context.Context, entryPointName str
 	muxer.SetDefaultHandler(defaultHandler)
 
 	for routerName, routerConfig := range configs {
-		logger := log.Ctx(ctx).With().Str(logs.RouterName, routerName).Logger()
-		ctxRouter := logger.WithContext(provider.AddInContext(ctx, routerName))
+		logger := logs.BaseLogger(ctx, logs.RouterName).With().Str(logs.RouterName, routerName).Logger()
+		ctxRouter := logs.WithLogger(provider.AddInContext(ctx, routerName), logs.RouterName, &logger)
 
 		if routerConfig.Priority == 0 {
 			routerConfig.Priority = httpmuxer.GetRulePriority(routerConfig.Rule)
@@ -522,8 +522,8 @@ func (m *Manager) buildChildRoutersMuxer(ctx context.Context, entryPointName str
 			continue
 		}
 
-		logger := log.Ctx(ctx).With().Str(logs.RouterName, childName).Logger()
-		ctxChild := logger.WithContext(provider.AddInContext(ctx, childName))
+		logger := logs.BaseLogger(ctx, logs.RouterName).With().Str(logs.RouterName, childName).Logger()
+		ctxChild := logs.WithLogger(provider.AddInContext(ctx, childName), logs.RouterName, &logger)
 
 		// Set priority if not set.
 		if childRouter.Priority == 0 {

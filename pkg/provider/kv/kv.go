@@ -81,7 +81,7 @@ func (p *Provider) Provide(configurationChan chan<- dynamic.Message, pool *safe.
 	}
 
 	pool.GoCtx(func(ctxPool context.Context) {
-		ctxLog := logger.With().Str(logs.ProviderName, p.name).Logger().WithContext(ctxPool)
+		ctxLog := logger.WithContext(ctxPool)
 
 		err := p.watchKv(ctxLog, configurationChan)
 		if err != nil {

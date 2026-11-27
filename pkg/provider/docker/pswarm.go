@@ -64,8 +64,6 @@ func (p *SwarmProvider) Provide(configurationChan chan<- dynamic.Message, pool *
 			ctx, cancel := context.WithCancel(ctxLog)
 			defer cancel()
 
-			ctx = log.Ctx(ctx).With().Str(logs.ProviderName, SwarmName).Logger().WithContext(ctx)
-
 			dockerClient, err := p.createClient(ctx)
 			if err != nil {
 				logger.Error().Err(err).Msg("Failed to create Docker API client")

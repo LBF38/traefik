@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"io"
@@ -13,11 +14,13 @@ import (
 	"time"
 
 	"github.com/containous/alice"
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	ptypes "github.com/traefik/paerser/types"
 	"github.com/traefik/traefik/v3/pkg/config/dynamic"
 	"github.com/traefik/traefik/v3/pkg/config/runtime"
+	"github.com/traefik/traefik/v3/pkg/observability/logs"
 	"github.com/traefik/traefik/v3/pkg/proxy/httputil"
 	"github.com/traefik/traefik/v3/pkg/server/provider"
 	"github.com/traefik/traefik/v3/pkg/testhelpers"
@@ -603,6 +606,36 @@ func TestManager_Build(t *testing.T) {
 			_, err := manager.BuildHTTP(ctx, test.serviceName)
 			require.NoError(t, err)
 		})
+	}
+}
+
+func TestManager_BuildHTTP_nestedServiceLogs(t *testing.T) {
+	services := map[string]*runtime.ServiceInfo{
+		"parent@file": {
+			Service: &dynamic.Service{
+				Weighted: &dynamic.WeightedRoundRobin{
+					Services: []dynamic.WRRService{{Name: "child@file"}},
+				},
+			},
+		},
+		"child@file": {
+			Service: &dynamic.Service{
+				LoadBalancer: &dynamic.ServersLoadBalancer{},
+			},
+		},
+	}
+
+	var buf bytes.Buffer
+	ctx := zerolog.New(&buf).WithContext(t.Context())
+
+	manager := NewManager(services, nil, nil, &transportManagerMock{}, nil)
+
+	_, err := manager.BuildHTTP(ctx, "parent@file")
+	require.NoError(t, err)
+
+	assert.Contains(t, buf.String(), `"`+logs.ServiceName+`":"child@file"`)
+	for line := range strings.Lines(buf.String()) {
+		assert.LessOrEqual(t, strings.Count(line, `"`+logs.ServiceName+`"`), 1)
 	}
 }
 

@@ -34,7 +34,7 @@ func WrapRouterHandler(ctx context.Context, router, routerRule, service string) 
 // newRouter creates a new tracing middleware that traces the internal requests.
 func newRouter(ctx context.Context, router, routerRule, service string, next http.Handler) http.Handler {
 	middlewares.GetLogger(ctx, "tracing", routerTypeName).
-		Debug().Str(logs.RouterName, router).Str(logs.ServiceName, service).Msg("Added outgoing tracing middleware")
+		Debug().Str(logs.ServiceName, service).Msg("Added outgoing tracing middleware")
 
 	return &routerTracing{
 		router:     router,
